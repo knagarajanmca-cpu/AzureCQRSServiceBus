@@ -1,0 +1,45 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using AzureCqrsEventSourcing.Application.Commands;
+using AzureCqrsEventSourcing.Application.Projections;
+using AzureCqrsEventSourcing.Application.Sagas;
+using AzureCqrsEventSourcing.Domain.Commands;
+using AzureCqrsEventSourcing.Infrastructure.EventStore;
+using AzureCqrsEventSourcing.Infrastructure.ServiceBus;
+
+var builder = Host.CreateDefaultBuilder(args);
+
+var connectionString = "DefaultEndpointsProtocol=https;AccountName=your-storage;AccountKey=your-key;EndpointSuffix=core.windows.net";
+var serviceBusConnectionString = "Endpoint=sb://your-namespace.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=your-key";
+
+builder.ConfigureServices((context, services) =>
+{
+    // Event Store
+    services.AddSingleton<IEventStore>(sp => new AzureTableEventStore(connectionString));
+
+    // Service Bus
+    services.AddSingleton<IEventPublisher>(sp => new AzureServiceBusPublisher(serviceBusConnectionString));
+
+    // Command Handlers
+    services.AddScoped<ICommandHandler<CreateOrderCommand>, CreateOrderCommandHandler>();
+    services.AddScoped<ICommandHandler<ApproveOrderCommand>, ApproveOrderCommandHandler>();
+    services.AddScoped<ICommandHandler<RejectOrderCommand>, RejectOrderCommandHandler>();
+
+    // Projections
+    services.AddSingleton<IEventProjection, OrderProjection>();
+
+    // Sagas
+    services.AddScoped<ICommandHandler<ShipOrderCommand>, ShipOrderCommandHandler>();
+    services.AddScoped<IOrderSaga, OrderSaga>();
+
+    // Hosted Services
+    services.AddHostedService<ServiceBusSubscriberService>(sp =>
+        new ServiceBusSubscriberService(
+            serviceBusConnectionString,
+            sp.GetRequiredService<IEventProjection>(),
+            sp.GetRequiredService<IOrderSaga>())
+    );
+});
+
+var host = builder.Build();
+await host.RunAsync();
