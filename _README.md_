@@ -1,0 +1,232 @@
+# Azure CQRS Event Sourcing with Saga Pattern
+
+A complete implementation of CQRS (Command Query Responsibility Segregation), Event Sourcing, and Saga Pattern using Azure Service Bus and Azure Table Storage.
+
+## Architecture
+
+### Components
+
+1. **Event Store** (Azure Table Storage)
+   - Persists all domain events
+   - Single source of truth
+   - Supports event replay
+
+2. **Azure Service Bus (Pub-Sub)**
+   - Distributes events to multiple subscribers
+   - Asynchronous communication
+   - Guaranteed message delivery
+
+3. **Command Handlers** (Write Side - CQRS)
+   - Process commands
+   - Generate domain events
+   - Persist to event store
+   - Publish events
+
+4. **Projections** (Read Side - CQRS)
+   - Subscribe to events
+   - Update read models
+   - Optimized for queries
+
+5. **Saga Orchestration**
+   - Coordinates distributed transactions
+   - Implements compensation logic
+   - Handles multi-step processes
+
+## Project Structure
+
+```
+azure-cqrs-event-sourcing-saga/
+├── src/
+│   ├── Domain/
+│   │   ├── Commands/
+│   │   └── Events/
+│   ├── Application/
+│   │   ├── Commands/
+│   │   ├── Projections/
+│   │   └── Sagas/
+│   ├── Infrastructure/
+│   │   ├── EventStore/
+│   │   └── ServiceBus/
+│   └── Program.cs
+├── tests/
+│   ├── UnitTests/
+│   │   ├── Commands/
+│   │   ├── Sagas/
+│   │   └── Projections/
+│   └── IntegrationTests/
+├── appsettings.json
+├── README.md
+└── .gitignore
+```
+
+## Getting Started
+
+### Prerequisites
+
+- .NET 8.0 SDK
+- Azure Storage Account
+- Azure Service Bus Namespace
+
+### Setup
+
+1. Clone the repository
+   ```bash
+   git clone https://github.com/knagarajanmca-cpu/azure-cqrs-event-sourcing-saga.git
+   cd azure-cqrs-event-sourcing-saga
+   ```
+
+2. Configure Azure credentials
+   ```bash
+   dotnet user-secrets set "AzureStorage:ConnectionString" "your-connection-string"
+   dotnet user-secrets set "AzureServiceBus:ConnectionString" "your-connection-string"
+   ```
+
+3. Restore and build
+   ```bash
+   dotnet restore
+   dotnet build
+   ```
+
+4. Run tests
+   ```bash
+   dotnet test
+   ```
+
+5. Run the application
+   ```bash
+   dotnet run
+   ```
+
+## Usage
+
+### Creating an Order
+
+```csharp
+var command = new CreateOrderCommand
+{
+    OrderId = Guid.NewGuid(),
+    CustomerId = "CUST-001",
+    Items = new List<OrderItem>
+    {
+        new OrderItem { ProductId = "PROD-001", Quantity = 2, Price = 50m }
+    },
+    TotalAmount = 100m
+};
+
+var handler = serviceProvider.GetRequiredService<ICommandHandler<CreateOrderCommand>>();
+await handler.HandleAsync(command);
+```
+
+### Processing Events
+
+Events are automatically processed by:
+1. **OrderProjection** - Updates read models
+2. **OrderSaga** - Orchestrates multi-step workflows
+
+## Key Features
+
+- ✅ Event Sourcing - Complete event history
+- ✅ CQRS Pattern - Separated read/write models
+- ✅ Saga Pattern - Distributed transaction coordination
+- ✅ Compensation Logic - Rollback on failures
+- ✅ Pub-Sub Messaging - Loose coupling
+- ✅ Unit Tests - Command and projection tests
+- ✅ Integration Tests - End-to-end scenarios
+
+## Event Flow
+
+```
+Command
+  ↓
+Command Handler
+  ↓
+Domain Event Generated
+  ↓
+Event Store (Persist)
+  ↓
+Service Bus (Publish)
+  ↓
+├─ Projection (Read Model Update)
+└─ Saga (Process Multi-Step Workflow)
+```
+
+## Saga Workflow
+
+The Order Saga implements the following workflow:
+
+1. **Order Created**
+   - Validate Inventory
+   - Process Payment
+   - Prepare for Approval
+
+2. **Order Approved**
+   - Trigger Shipment
+   - Update Read Models
+
+3. **Order Rejected**
+   - Initiate Compensation
+
+4. **Compensation**
+   - Refund Payment
+   - Release Inventory
+
+## Testing
+
+### Unit Tests
+```bash
+dotnet test tests/UnitTests/
+```
+
+### Integration Tests
+```bash
+dotnet test tests/IntegrationTests/
+```
+
+## Configuration
+
+Update `appsettings.json` with your Azure credentials:
+
+```json
+{
+  "AzureStorage": {
+    "ConnectionString": "your-connection-string"
+  },
+  "AzureServiceBus": {
+    "ConnectionString": "your-connection-string"
+  }
+}
+```
+
+## Best Practices Implemented
+
+1. **Idempotency** - Events include MessageId for deduplication
+2. **Error Handling** - Dead-letter queues for failed messages
+3. **Event Versioning** - Track event versions for replay
+4. **Async/Await** - Fully asynchronous implementation
+5. **Dependency Injection** - Loose coupling via DI
+6. **Separation of Concerns** - Clean domain, application, and infrastructure layers
+
+## Roadmap
+
+- [ ] Snapshot support for event replay optimization
+- [ ] Event versioning and upcasting
+- [ ] Distributed tracing with Application Insights
+- [ ] API endpoints for command submission
+- [ ] Event replay functionality
+- [ ] Metrics and monitoring
+
+## Contributing
+
+Contributions are welcome! Please follow the existing code style and add tests for new features.
+
+## License
+
+MIT License
+
+## References
+
+- [CQRS Pattern](https://martinfowler.com/bliki/CQRS.html)
+- [Event Sourcing](https://martinfowler.com/eaaDev/EventSourcing.html)
+- [Saga Pattern](https://microservices.io/patterns/data/saga.html)
+- [Azure Service Bus Documentation](https://docs.microsoft.com/en-us/azure/service-bus-messaging/)
+- [Azure Table Storage Documentation](https://docs.microsoft.com/en-us/azure/storage/tables/)
